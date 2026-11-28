@@ -262,22 +262,17 @@ function dibujarPlano() {
   s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.innerHTML = out;
 }
 
-async function enviar() {
+function enviar() {
   $('eRes').textContent = ''; $('okRes').textContent = '';
   if (!$('amb2').value.trim()) { $('eRes').textContent = 'Escribí el nombre del ambiente.'; return; }
-  $('bGuardar').disabled = true; $('bGuardar').textContent = 'Guardando…';
-  const datos = JSON.stringify({ token: TOKEN, ambiente: $('amb2').value.trim(), tipo: $('tipo2').value, alto: +$('alto2').value || 0,
-    vanos: +$('vanos').value || 0, area: resultado.area, perimetro: resultado.perimetro, lados: resultado.lados });
-  try {
-    const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: datos });
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error || 'No se pudo guardar.');
-    $('okRes').textContent = '✓ Guardado. Volvé a la app: el ambiente ya aparece en «Plano y medidas».';
-    $('bGuardar').textContent = 'Guardado ✓';
-  } catch (e) {
-    $('eRes').textContent = e.message.indexOf('fetch') >= 0 ? 'Sin conexión con la hoja. Revisá el internet y probá de nuevo.' : e.message;
-    $('bGuardar').disabled = false; $('bGuardar').textContent = 'Guardar en la app';
-  }
+  if (!resultado.id) resultado.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const datos = JSON.stringify({ token: TOKEN, id: resultado.id, ambiente: $('amb2').value.trim(), tipo: $('tipo2').value, alto: +$('alto2').value || 0,
+    vanos: +$('vanos').value || 0, area: +resultado.area.toFixed(3), perimetro: +resultado.perimetro.toFixed(3), lados: resultado.lados.map(x => +x.toFixed(3)) });
+  // Se abre la app con la medida: usa tu sesión de Google, así que no hace falta abrir la app a todo el mundo.
+  const url = EXEC + '?medir=' + encodeURIComponent(datos);
+  const w = window.open(url, '_blank');
+  if (!w) { location.href = url; return; }
+  $('okRes').textContent = '✓ Enviado. En la pestaña que se abrió te confirma que quedó guardado.';
 }
 
 $('bEmpezar').onclick = empezar;
