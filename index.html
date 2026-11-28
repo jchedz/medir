@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medir con la cámara · 3BHZ</title>
+<style>
+:root{--bg:#121417;--card:#1c1f24;--ink:#f2f2f0;--mut:#9aa0a8;--acc:#ffd23f;--ok:#2ecc71;--rojo:#ff5a4f;--linea:#2c3038}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.pag{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;line-height:1.15;margin:4px 0 4px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--linea);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--linea);background:#0e1013;color:var(--ink)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;font-size:17px;font-weight:700;background:var(--acc);color:#111;margin-top:12px;cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--linea);font-weight:600}
+.btn:disabled{opacity:.45}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.big b{display:block;font-size:26px;line-height:1.1}
+.big span{font-size:12px;color:var(--mut)}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+.err{color:var(--rojo);font-size:14px;margin-top:8px}
+.okm{color:var(--ok);font-weight:700;margin-top:10px}
+svg.plano{width:100%;height:220px;display:block}
+/* Capa sobre la cámara */
+#ov{position:fixed;inset:0;display:none;pointer-events:none;font-size:15px}
+#ov .top{position:absolute;top:0;left:0;right:0;padding:14px 16px;background:linear-gradient(#000c,#0000);text-align:center;text-shadow:0 1px 3px #000}
+#ov .top b{font-size:22px;display:block}
+#ov .bar{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 22px;display:flex;gap:8px;background:linear-gradient(#0000,#000c);pointer-events:auto}
+#ov .bar button{flex:1;min-height:56px;border-radius:14px;border:0;font-size:16px;font-weight:700;background:#ffffffe6;color:#111}
+#ov .bar button.mas{flex:1.6;background:var(--acc)}
+#ov .bar button:disabled{opacity:.4}
+.et{position:absolute;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:3px 8px;border-radius:8px;font-weight:700;font-size:14px;white-space:nowrap}
+.mira{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;opacity:.7}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div class="pag" id="pag">
+  <div class="mut">3BHZ · Medir con la cámara</div>
+  <h1 id="tit">Medir un ambiente</h1>
+  <div class="mut" id="proy"></div>
+
+  <div id="pInicio">
+    <div class="card">
+      <label for="amb">Nombre del ambiente</label>
+      <input id="amb" placeholder="Ej. Cocina">
+      <div class="dos">
+        <div><label for="tipo">Tipo</label><select id="tipo"></select></div>
+        <div><label for="alto">Altura de paredes (m)</label><input id="alto" type="number" inputmode="decimal" step="0.01" value="3.05"></div>
+      </div>
+      <button class="btn" id="bEmpezar">📐 Empezar a medir</button>
+      <div class="err" id="eIni"></div>
+    </div>
+    <div class="card">
+      <b>Cómo se mide</b>
+      <ol class="mut">
+        <li>Apuntá al piso y mové el celular despacio hasta que aparezca el anillo amarillo.</li>
+        <li>Llevá el anillo a cada esquina, justo donde el piso se junta con la pared, y tocá <b>＋ Esquina</b>.</li>
+        <li>Seguí en orden alrededor del cuarto. Para terminar, volvé a la primera esquina (el anillo se pone verde) o tocá <b>Cerrar</b>.</li>
+      </ol>
+      <div class="mut">Mejor con buena luz. Si el piso es muy brillante, mové el celular un poco más para que lo reconozca.</div>
+    </div>
+  </div>
+
+  <div id="pRes" style="display:none">
+    <div class="card">
+      <div class="big">
+        <div><b id="rPiso">0</b><span>Piso (m²)</span></div>
+        <div><b id="rPer">0</b><span>Perímetro (m)</span></div>
+        <div><b id="rPar">0</b><span>Paredes (m²)</span></div>
+      </div>
+      <svg class="plano" id="plano"></svg>
+      <div class="mut" id="rLados"></div>
+    </div>
+    <div class="card">
+      <label for="amb2">Nombre del ambiente</label><input id="amb2">
+      <div class="dos">
+        <div><label for="tipo2">Tipo</label><select id="tipo2"></select></div>
+        <div><label for="alto2">Altura de paredes (m)</label><input id="alto2" type="number" inputmode="decimal" step="0.01"></div>
+      </div>
+      <label for="vanos">Puertas y ventanas a restar (m², opcional)</label>
+      <input id="vanos" type="number" inputmode="decimal" step="0.1" placeholder="0">
+      <button class="btn" id="bGuardar">Guardar en la app</button>
+      <div class="err" id="eRes"></div>
+      <div class="okm" id="okRes"></div>
+      <button class="btn sec" id="bOtro">Medir otro ambiente</button>
+    </div>
+  </div>
+</div>
+
+<div id="ov">
+  <div class="top"><b id="oDist">Buscando el piso…</b><span id="oMsg">Mové el celular despacio apuntando al piso</span></div>
+  <div class="mira"></div>
+  <div id="etiq"></div>
+  <div class="bar" id="bar">
+    <button id="oDes">↶ Deshacer</button>
+    <button class="mas" id="oMas">＋ Esquina</button>
+    <button id="oCer" disabled>Cerrar</button>
+    <button id="oSal">✕</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const EXEC = 'https://script.google.com/macros/s/AKfycbxLkI7GyLkVrZL9NU9vnE8goCicUaHoWS1aiI4lXp2jNBzzD0j5BjNcodK8txXO19KqSg/exec';
+const TIPOS = ['Salón','Cocina','Baño de salón','Baño de empleados','Bodega','Oficina','Exterior','Otro'];
+const q = new URLSearchParams(location.search);
+const TOKEN = q.get('t') || '';
+const f2 = n => (Math.round(n * 100) / 100).toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+$('proy').textContent = q.get('n') ? 'Proyecto: ' + q.get('n') : (TOKEN ? '' : 'Abrí esta página desde la app (botón «Medir con la cámara») para poder guardar.');
+['tipo','tipo2'].forEach(id => $(id).innerHTML = TIPOS.map(t => '<option>' + t + '</option>').join(''));
+if (leer('altoMedir')) $('alto').value = leer('altoMedir');
+
+/* ---------- Escena ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 3));
+const AMAR = 0xffd23f, VERDE = 0x2ecc71;
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: AMAR }));
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+const matLinea = new THREE.MeshBasicMaterial({ color: AMAR });
+const geoCil = new THREE.CylinderGeometry(0.006, 0.006, 1, 8).translate(0, 0.5, 0);
+const geoEsq = new THREE.SphereGeometry(0.025, 16, 12);
+const grupo = new THREE.Group(); scene.add(grupo);
+const viva = new THREE.Mesh(geoCil, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); viva.visible = false; scene.add(viva);
+const ARRIBA = new THREE.Vector3(0, 1, 0);
+function ponerSegmento(m, a, b) {
+  const d = new THREE.Vector3().subVectors(b, a); const L = d.length();
+  m.position.copy(a); m.scale.set(1, Math.max(L, 0.001), 1);
+  m.quaternion.setFromUnitVectors(ARRIBA, d.normalize());
+}
+
+let pts = [], cur = new THREE.Vector3(), hayPiso = false, sesion = null, fuente = null, resultado = null;
+const etiq = $('etiq');
+const dist2d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const cerca = () => pts.length >= 3 && hayPiso && dist2d(cur, pts[0]) < 0.2;
+
+function redibujar() {
+  grupo.clear();
+  pts.forEach((p, i) => {
+    const e = new THREE.Mesh(geoEsq, new THREE.MeshBasicMaterial({ color: i === 0 ? VERDE : AMAR })); e.position.copy(p); grupo.add(e);
+    if (i) { const s = new THREE.Mesh(geoCil, matLinea); ponerSegmento(s, pts[i - 1], p); grupo.add(s); }
+  });
+  etiq.innerHTML = pts.slice(1).map(() => '<div class="et"></div>').join('') + '<div class="et" id="etViva" style="background:#ffd23fdd;color:#111;display:none"></div>';
+  $('oCer').disabled = pts.length < 3;
+  $('oDes').disabled = !pts.length;
+}
+
+function marcar() {
+  if (!hayPiso) { $('oMsg').textContent = 'Todavía no veo el piso. Mové el celular despacio.'; return; }
+  if (cerca()) { cerrar(); return; }
+  const p = cur.clone(); if (pts.length) p.y = pts[0].y;
+  pts.push(p); redibujar();
+  $('oMsg').textContent = pts.length < 3 ? 'Ahora la siguiente esquina' : 'Seguí, o volvé a la primera esquina para cerrar';
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function calcular() {
+  let a = 0, per = 0; const lados = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], n = pts[(i + 1) % pts.length];
+    a += p.x * n.z - n.x * p.z; const l = dist2d(p, n); per += l; lados.push(l);
+  }
+  return { area: Math.abs(a) / 2, perimetro: per, lados, xz: pts.map(p => [p.x, p.z]) };
+}
+
+/* ---------- Sesión de realidad aumentada ---------- */
+async function empezar() {
+  $('eIni').textContent = '';
+  if (!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(() => false))) {
+    $('eIni').innerHTML = 'Este navegador no puede usar la cámara en modo realidad aumentada. Abrí la página en <b>Chrome</b> en tu Samsung e instalá «Servicios de Google Play para RA» desde la Play Store.';
+    return;
+  }
+  guardar('altoMedir', $('alto').value);
+  try {
+    sesion = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test', 'local'], optionalFeatures: ['dom-overlay'], domOverlay: { root: $('ov') } });
+  } catch (e) { $('eIni').textContent = 'No se pudo abrir la cámara: ' + e.message; return; }
+  pts = []; redibujar(); $('ov').style.display = 'block';
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(sesion);
+  const viewer = await sesion.requestReferenceSpace('viewer');
+  fuente = await sesion.requestHitTestSource({ space: viewer });
+  sesion.addEventListener('select', marcar);
+  sesion.addEventListener('end', () => { $('ov').style.display = 'none'; renderer.setAnimationLoop(null); fuente = null; sesion = null; });
+  renderer.setAnimationLoop(cuadro);
+}
+
+const v = new THREE.Vector3();
+function cuadro(t, frame) {
+  if (!frame) return;
+  const ref = renderer.xr.getReferenceSpace();
+  const hits = fuente ? frame.getHitTestResults(fuente) : [];
+  if (hits.length) {
+    const pose = hits[0].getPose(ref);
+    reticle.matrix.fromArray(pose.transform.matrix); reticle.visible = true;
+    cur.setFromMatrixPosition(reticle.matrix); hayPiso = true;
+  } else { reticle.visible = false; hayPiso = false; }
+  const c = cerca();
+  reticle.material.color.setHex(c ? VERDE : AMAR);
+  if (pts.length && hayPiso) {
+    const fin = c ? pts[0] : new THREE.Vector3(cur.x, pts[0].y, cur.z);
+    ponerSegmento(viva, pts[pts.length - 1], fin); viva.visible = true;
+    $('oDist').textContent = c ? 'Tocá para cerrar el cuarto' : f2(dist2d(pts[pts.length - 1], fin)) + ' m';
+  } else { viva.visible = false; $('oDist').textContent = hayPiso ? (pts.length ? '' : 'Piso encontrado ✓') : 'Buscando el piso…'; }
+  if (!pts.length && hayPiso) $('oMsg').textContent = 'Llevá el anillo a la primera esquina y tocá ＋ Esquina';
+  renderer.render(scene, camera);
+  // Etiquetas con la medida de cada lado
+  const xrCam = renderer.xr.getCamera(); const cam = (xrCam.cameras && xrCam.cameras[0]) || xrCam;
+  const els = etiq.children;
+  const poner = (el, a, b, txt) => {
+    v.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).project(cam);
+    if (v.z > 1) { el.style.display = 'none'; return; }
+    el.style.display = 'block'; el.textContent = txt;
+    el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  };
+  for (let i = 1; i < pts.length; i++) poner(els[i - 1], pts[i - 1], pts[i], f2(dist2d(pts[i - 1], pts[i])) + ' m');
+}
+
+function cerrar() {
+  if (pts.length < 3) return;
+  resultado = calcular();
+  if (sesion) sesion.end();
+  mostrarResultado();
+}
+
+/* ---------- Resultado ---------- */
+function paredes() { const h = +$('alto2').value || 0, va = +$('vanos').value || 0; return Math.max(0, resultado.perimetro * h - va); }
+function mostrarResultado() {
+  $('pInicio').style.display = 'none'; $('pRes').style.display = 'block';
+  $('tit').textContent = 'Resultado';
+  $('amb2').value = $('amb').value; $('tipo2').value = $('tipo').value; $('alto2').value = $('alto').value;
+  $('vanos').value = ''; $('okRes').textContent = ''; $('eRes').textContent = ''; $('bGuardar').disabled = !TOKEN;
+  if (!TOKEN) $('eRes').textContent = 'Para guardar, abrí esta página desde la app.';
+  $('rPiso').textContent = f2(resultado.area); $('rPer').textContent = f2(resultado.perimetro);
+  const act = () => $('rPar').textContent = f2(paredes()); act();
+  ['alto2', 'vanos'].forEach(id => $(id).oninput = act);
+  $('rLados').textContent = resultado.lados.length + ' lados: ' + resultado.lados.map(f2).join(' · ') + ' m';
+  dibujarPlano();
+  window.scrollTo(0, 0);
+}
+function dibujarPlano() {
+  const s = $('plano'), W = s.clientWidth || 320, H = 220, m = 34, xz = resultado.xz;
+  const xs = xz.map(p => p[0]), zs = xz.map(p => p[1]);
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0 || 1, h = Math.max(...zs) - z0 || 1;
+  const k = Math.min((W - 2 * m) / w, (H - 2 * m) / h);
+  const P = xz.map(p => [m + (p[0] - x0) * k + ((W - 2 * m) - w * k) / 2, m + (p[1] - z0) * k + ((H - 2 * m) - h * k) / 2]);
+  let out = '<polygon points="' + P.map(p => p.join(',')).join(' ') + '" fill="#ffd23f22" stroke="#ffd23f" stroke-width="2"/>';
+  P.forEach((p, i) => { const n = P[(i + 1) % P.length];
+    out += '<text x="' + (p[0] + n[0]) / 2 + '" y="' + (p[1] + n[1]) / 2 + '" fill="#f2f2f0" font-size="12" font-weight="700" text-anchor="middle" dy="4" paint-order="stroke" stroke="#121417" stroke-width="4">' + f2(resultado.lados[i]) + '</text>'; });
+  s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.innerHTML = out;
+}
+
+async function enviar() {
+  $('eRes').textContent = ''; $('okRes').textContent = '';
+  if (!$('amb2').value.trim()) { $('eRes').textContent = 'Escribí el nombre del ambiente.'; return; }
+  $('bGuardar').disabled = true; $('bGuardar').textContent = 'Guardando…';
+  const datos = JSON.stringify({ token: TOKEN, ambiente: $('amb2').value.trim(), tipo: $('tipo2').value, alto: +$('alto2').value || 0,
+    vanos: +$('vanos').value || 0, area: resultado.area, perimetro: resultado.perimetro, lados: resultado.lados });
+  try {
+    const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: datos });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'No se pudo guardar.');
+    $('okRes').textContent = '✓ Guardado. Volvé a la app: el ambiente ya aparece en «Plano y medidas».';
+    $('bGuardar').textContent = 'Guardado ✓';
+  } catch (e) {
+    $('eRes').textContent = e.message.indexOf('fetch') >= 0 ? 'Sin conexión con la hoja. Revisá el internet y probá de nuevo.' : e.message;
+    $('bGuardar').disabled = false; $('bGuardar').textContent = 'Guardar en la app';
+  }
+}
+
+$('bEmpezar').onclick = empezar;
+$('oMas').onclick = marcar;
+$('oDes').onclick = () => { pts.pop(); redibujar(); };
+$('oCer').onclick = cerrar;
+$('oSal').onclick = () => { if (sesion) sesion.end(); };
+$('bar').addEventListener('beforexrselect', e => e.preventDefault());
+$('bGuardar').onclick = enviar;
+$('bOtro').onclick = () => { $('pRes').style.display = 'none'; $('pInicio').style.display = 'block'; $('tit').textContent = 'Medir un ambiente'; $('amb').value = ''; };
+</script>
+</body>
+</html>
